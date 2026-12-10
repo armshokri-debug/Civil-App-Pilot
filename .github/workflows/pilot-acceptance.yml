@@ -1,0 +1,60 @@
+name: CIVIL Pilot — isolated artifact acceptance
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: civil-pilot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fixture-cloud:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact accepted CIVIL source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: armshokri-debug/Civil-App
+          ref: 722cc2e6bae99408a188ff36f12b8473b8d114e0
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify source and reuse accepted SFP quality recipe
+        working-directory: source/civil-app
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = '722cc2e6bae99408a188ff36f12b8473b8d114e0'
+          echo '502d2f33eab254b002e149d297b0cb64c3f4a229f42459173509425f27434670  .sfp/gate.sh' | sha256sum -c -
+          npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
+          sh .sfp/gate.sh
+      - name: Build cloud portal with synthetic configuration only
+        working-directory: source/civil-app
+        env:
+          VITE_CIVIL_API_URL: http://127.0.0.1:54321
+          VITE_CIVIL_PUBLIC_KEY: sb_publishable_civil_build_fixture
+          VITE_CIVIL_INVITE_SEND: '0'
+        run: |
+          set -eu
+          node scripts/verify-assets.mjs
+          npm run build -- --mode cloud --base=./
+          test -s dist-cloud/index.html
+          test -s dist-cloud/assets/villa.webp
+          if grep -RFq 'sbkcwaseynxrqgzgcayx.supabase.co' dist-cloud; then
+            echo 'FAIL: hosted CIVIL endpoint found in fixture output'
+            exit 1
+          fi
+          echo 'PASS: fixture cloud build; no hosted connection, live credentials, invitation delivery or Pages publication'
+      - name: Retain fixture artifact (not deployable pilot)
+        uses: actions/upload-artifact@v4
+        with:
+          name: civil-cloud-fixture-not-for-deployment
+          path: source/civil-app/dist-cloud/
+          retention-days: 1
+          if-no-files-found: error
