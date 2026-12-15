@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: armshokri-debug/Civil-App
-          ref: 722cc2e6bae99408a188ff36f12b8473b8d114e0
+          ref: 86aae29bd04522d30a11002c7bc853632cb9b89e
           path: source
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -30,7 +30,7 @@ jobs:
         working-directory: source/civil-app
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = '722cc2e6bae99408a188ff36f12b8473b8d114e0'
+          test "$(git rev-parse HEAD)" = '86aae29bd04522d30a11002c7bc853632cb9b89e'
           echo '502d2f33eab254b002e149d297b0cb64c3f4a229f42459173509425f27434670  .sfp/gate.sh' | sha256sum -c -
           npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
           sh .sfp/gate.sh
@@ -51,6 +51,32 @@ jobs:
             exit 1
           fi
           echo 'PASS: fixture cloud build; no hosted connection, live credentials, invitation delivery or Pages publication'
+      - name: Seal fixture build inventory and source identity
+        working-directory: source/civil-app
+        env:
+          ACCEPTED_SOURCE: 86aae29bd04522d30a11002c7bc853632cb9b89e
+          ACCEPTED_TREE: bbfab40e6c18a687be7c4bd2705cbddeae9a4881
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$ACCEPTED_SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$ACCEPTED_TREE"
+          test -z "$(find dist-cloud -type l -print -quit)"
+          mkdir -p "$RUNNER_TEMP/civil-fixture-evidence"
+          (
+            cd dist-cloud
+            LC_ALL=C find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
+          ) > "$RUNNER_TEMP/civil-fixture-evidence/SHA256SUMS"
+          test -s "$RUNNER_TEMP/civil-fixture-evidence/SHA256SUMS"
+          (cd dist-cloud && sha256sum -c "$RUNNER_TEMP/civil-fixture-evidence/SHA256SUMS")
+          node --input-type=module -e 'import fs from "node:fs"; import crypto from "node:crypto"; const dir=process.env.RUNNER_TEMP+"/civil-fixture-evidence"; const sha=crypto.createHash("sha256").update(fs.readFileSync(dir+"/SHA256SUMS")).digest("hex"); fs.writeFileSync(dir+"/receipt.json",JSON.stringify({schemaVersion:1,source:process.env.ACCEPTED_SOURCE,sourceTree:process.env.ACCEPTED_TREE,pilotRevision:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,inventorySha256:sha,configuration:"synthetic-loopback-only",deploymentAuthorized:false,hostedAcceptance:false},null,2)+"\n")'
+          echo 'PASS CIVIL source-bound fixture inventory; no release authority'
+      - name: Retain separate non-deployable fixture evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: civil-cloud-fixture-evidence
+          path: ${{ runner.temp }}/civil-fixture-evidence/
+          retention-days: 7
+          if-no-files-found: error
       - name: Retain fixture artifact (not deployable pilot)
         uses: actions/upload-artifact@v4
         with:
