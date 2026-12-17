@@ -15,6 +15,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - name: Check out pilot-owned read-only probe
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: pilot
+          persist-credentials: false
       - name: Check out exact accepted CIVIL source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -26,6 +31,8 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Verify hosted probe refusal and read-only scope using mocked responses
+        run: node --test pilot/tools/hosted-readonly.test.mjs
       - name: Verify source and reuse accepted SFP quality recipe
         working-directory: source/civil-app
         run: |
