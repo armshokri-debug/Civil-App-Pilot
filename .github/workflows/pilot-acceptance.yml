@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: armshokri-debug/Civil-App
-          ref: 86aae29bd04522d30a11002c7bc853632cb9b89e
+          ref: a08c7f8bc2cde0ece8ccc218ea0c6b4e33364826
           path: source
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -37,7 +37,7 @@ jobs:
         working-directory: source/civil-app
         run: |
           set -eu
-          test "$(git rev-parse HEAD)" = '86aae29bd04522d30a11002c7bc853632cb9b89e'
+          test "$(git rev-parse HEAD)" = 'a08c7f8bc2cde0ece8ccc218ea0c6b4e33364826'
           echo '502d2f33eab254b002e149d297b0cb64c3f4a229f42459173509425f27434670  .sfp/gate.sh' | sha256sum -c -
           npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org
           sh .sfp/gate.sh
@@ -61,8 +61,8 @@ jobs:
       - name: Seal fixture build inventory and source identity
         working-directory: source/civil-app
         env:
-          ACCEPTED_SOURCE: 86aae29bd04522d30a11002c7bc853632cb9b89e
-          ACCEPTED_TREE: bbfab40e6c18a687be7c4bd2705cbddeae9a4881
+          ACCEPTED_SOURCE: a08c7f8bc2cde0ece8ccc218ea0c6b4e33364826
+          ACCEPTED_TREE: 754e6c7ac9c0d63df5ed5d370edc387236ec30dd
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$ACCEPTED_SOURCE"
